@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Chat Application</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px #cccccc;
+        }
+
+        h1 {
+            text-align: center;
+            color: #243447;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            margin-top: 15px;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            border: 1px solid #cccccc;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+
+        textarea {
+            height: 100px;
+            resize: vertical;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 15px;
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #1d4ed8;
+        }
+
+        #users {
+            background-color: #eef2ff;
+            padding: 12px;
+            border-radius: 5px;
+        }
+
+        #status {
+            font-weight: bold;
+            margin-top: 12px;
+        }
+
+        #receivedMessage {
+            background-color: #f8fafc;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Simple Chat Application</h1>
+
+    <h3>Registered Users</h3>
+    <div id="users">Loading users...</div>
+
+    <form id="chatForm">
+
+        <label for="username">Your Username:</label>
+        <input type="text" id="username" name="username" required>
+
+        <label for="password">Your Password:</label>
+        <input type="password" id="password" name="password" required>
+
+        <label for="message">Your Chat Message:</label>
+        <textarea id="message" name="message" required></textarea>
+
+        <button type="submit">Send Message</button>
+
+    </form>
+
+    <p id="status" aria-live="polite"></p>
+
+    <hr>
+
+    <label for="chatWith">Username of Person to Chat With:</label>
+    <input type="text" id="chatWith">
+
+    <label for="receivedMessage">Received Chat Message:</label>
+    <textarea id="receivedMessage" readonly></textarea>
+
+</div>
+
+<script>
+
+    // Retrieve registered users using AJAX
+    async function loadUsers() {
+        try {
+            const response = await fetch("get_users.php");
+            if (!response.ok) throw new Error("Request failed");
+
+            const users = await response.json();
+
+            document.getElementById("users").textContent =
+                users.join(", ");
+        } catch (error) {
+            document.getElementById("users").textContent =
+                "Unable to load users.";
+        }
+    }
+
+    // Send chat message using AJAX
+    document.getElementById("chatForm").addEventListener(
+        "submit", async function(event) {
+
+            event.preventDefault();
+
+            const formData = new FormData(this);
+            const status = document.getElementById("status");
+
+            try {
+                const response = await fetch("send_message.php", {
+                    method: "POST",
+                    body: formData
+                });
+
+                if (!response.ok) throw new Error("Request failed");
+
+                const data = await response.json();
+
+                status.textContent = data.message;
+                status.style.color = data.success ? "green" : "red";
+
+                if (data.success) {
+                    document.getElementById("message").value = "";
+                }
+
+            } catch (error) {
+                status.textContent = "Unable to send message.";
+                status.style.color = "red";
+            }
+        }
+    );
+
+    // Retrieve chat message using AJAX
+    let requestNumber = 0;
+
+    async function getMessage() {
+
+        const currentRequest = ++requestNumber;
+
+        const username =
+            document.getElementById("chatWith").value.trim();
+
+        const received =
+            document.getElementById("receivedMessage");
+
+        if (username === "") {
+            received.value = "";
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                "get_message.php?username=" +
+                encodeURIComponent(username),
+                { cache: "no-store" }
+            );
+
+            if (!response.ok) throw new Error("Request failed");
+
+            const data = await response.json();
+
+            if (currentRequest === requestNumber) {
+                received.value = data.message;
+            }
+
+        } catch (error) {
+            if (currentRequest === requestNumber) {
+                received.value = "Unable to retrieve message.";
+            }
+        }
+    }
+
+    // Load registered users when the page opens
+    loadUsers();
+
+    // Retrieve messages when the username changes
+    document.getElementById("chatWith")
+        .addEventListener("input", getMessage);
+
+    // Automatically check for new messages every 2 seconds
+    setInterval(getMessage, 2000);
+
+</script>
+
+</body>
+</html>
